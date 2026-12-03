@@ -120,3 +120,12 @@ make check-package ROOT=/path/to/test-root RELEASE=7.0.2-mono-rgdsplus-rocknix-r
 
 The artifact check needs `sys-apps/dtc` and `sys-apps/kmod`. It reads files and
 resolves module dependencies without loading any modules.
+
+## RG DS Plus boot-chain refresh
+
+The next test candidate is Linux7.3.5 with source-built U-Boot2026.01 and RK3568
+Trusted Firmware-A. A separately licensed Rockchip DDR initialization binary
+is still required. The existing card layout, tested button mapping and kernel
+console are retained; the packages install artifacts without activating them.
+See the [boot-chain guide](docs/rg-ds-plus-boot-chain.md). Physical boot testing
+is pending; the working7.0.2-r3 setup remains the recovery baseline.

@@ -22,3 +22,7 @@ check-melondsds-package:
 
 check-monomelon-package:
 	bash tests/check-monomelon-package.sh "$(ROOT)" "$(LIBDIR)" "$(PF)"
+
+.PHONY: check-rg-ds-plus-chain-package
+check-rg-ds-plus-chain-package:
+	bash tests/check-rg-ds-plus-chain-package.sh "$(ROOT)"

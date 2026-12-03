@@ -251,3 +251,11 @@ bash tests/check-package.sh /path/to/disposable/root 7.0.2-mono-rgdsplus-rocknix
 Successful compilation and packaging do not establish working displays,
 controls, audio, network, charging, suspend or a bootable card. Those require
 separate physical validation.
+
+## 7.3.5 refresh candidate
+
+The next offline-prepared candidate combines Linux7.3.5 with source-built
+U-Boot/BL31 while retaining the existing Gentoo card layout and tested input
+mapping. See [boot-chain inputs, licensing and qualification](rg-ds-plus-boot-chain.md).
+It is not a replacement for the physical acceptance recorded above until the
+handheld has actually booted and passed its device checks.
