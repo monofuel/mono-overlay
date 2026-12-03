@@ -5,9 +5,10 @@ U-Boot and BL31 from source, boots Linux 7.3.5 from the existing ext4 root,
 and retains the stock partition table and working 7.0.2-r3 FIT for recovery.
 The first handheld boot on 2026-12-02 reached Linux 7.3.5, Wi-Fi/SSH and the
 normal launcher, with both DSI outputs active and the expected input/audio/GPU/
-Bluetooth devices registered. Physical display/controls/audio, charging and
-repeat-boot acceptance remain pending; a working first boot is not full hardware
-qualification. The old FIT and off-card loader backup are retained for recovery.
+Bluetooth devices registered. Monofuel confirmed it works, feels substantially
+faster/smoother and shows kernel logs much sooner. Individual controls/audio,
+charging and repeat-boot checks were not separately reported. The old FIT and
+off-card loader backup are retained for recovery.
 
 ## Packages and source inputs
 
