@@ -38,6 +38,16 @@ else
     test "$(cat "$build/include/config/kernel.release")" = "$release"
 fi
 test ! -e "$modules/source" && test ! -L "$modules/source"
+if [[ $release == 7.3.5-mono-rgdsplus-rocknix-r0 ]]; then
+    for path in COPYING LICENSES/preferred/GPL-2.0 LICENSES/exceptions/Linux-syscall-note; do
+        notice="$root/usr/share/doc/rg-ds-plus-rocknix-kernel-7.3.5/$path"
+        test -s "$notice" || test -s "$notice.gz" || test -s "$notice.bz2"
+    done
+    if [[ -f $modules/extra/rocknix-singleadc-joypad.ko ]]; then
+        notice="$root/usr/share/doc/rocknix-joypad-0_p20261001-r3/COPYING"
+        test -s "$notice" || test -s "$notice.gz" || test -s "$notice.bz2"
+    fi
+fi
 
 for name in modules.dep modules.alias modules.dep.bin modules.alias.bin; do
     test -s "$modules/$name"

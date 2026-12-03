@@ -93,6 +93,9 @@ src_install() {
 	# Absolute links work with both merged-/usr and traditional /lib layouts.
 	dosym "/usr/src/linux-${release}" "/lib/modules/${release}/build"
 	einstalldocs
+	# COPYING references these texts; the SDK also retains individual source notices.
+	dodoc COPYING
+	dodoc -r LICENSES
 }
 
 pkg_postinst() {

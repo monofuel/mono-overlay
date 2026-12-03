@@ -1,9 +1,11 @@
-From: mono-overlay contributors
+From: Ivan Khamraev <88676482+Gv1don@users.noreply.github.com>
 Subject: [PATCH] arm64: dts: rockchip: use corrected RG DS Plus charge limit
 
 Retain the validated controller wiring while applying ROCKNIX's 1.5 A
 charging correction from commit 1b3a97497a15c7b817d5cab701368773076d06c6.
 The original out-of-range 10 A request was capped to 3.5 A by the driver.
+Adapted by mono-overlay contributors to the retained legacy Plus DTS only.
+Origin: https://github.com/ROCKNIX/distribution/commit/1b3a97497a15c7b817d5cab701368773076d06c6
 
 Upstream-Status: Backport
 SPDX-License-Identifier: GPL-2.0-only

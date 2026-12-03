@@ -8,7 +8,7 @@ DESCRIPTION="Source-built U-Boot and SPL for the Anbernic RG DS Plus"
 HOMEPAGE="https://www.u-boot.org/"
 SRC_URI="https://github.com/u-boot/u-boot/archive/v${PV}.tar.gz -> u-boot-${PV}.tar.gz"
 S="${WORKDIR}/u-boot-${PV}"
-LICENSE="GPL-2 BSD BSD-2 ISC Apache-2.0-with-LLVM-exceptions Rockchip-rkbin"
+LICENSE="GPL-2 BSD BSD-2 LGPL-2.1 LGPL-2.1+ BZIP2 eCos-2.0 Intel Unicode-DFS-2016 ISC Apache-2.0-with-LLVM-exceptions Rockchip-rkbin"
 SLOT="${PV}"
 KEYWORDS="~arm64"
 DEPEND="
@@ -68,6 +68,23 @@ src_install() {
 	newins .config config
 	dodoc README
 	dodoc -r Licenses
+	dodoc "${FILESDIR}/notices/"*.txt
+	# Preserve in-tree source notices for the actual target compiler inputs.
+	# Kbuild records them separately from command lines and host-tool inputs.
+	find . -name '*.cmd' -type f -exec awk -v cc="$(tc-getCC)" '
+		FNR == 1 { target = index($0, ":= " cc " ") > 0 }
+		target && /^source_/ { print $3 }
+		target && /^[[:space:]]+[.a-zA-Z0-9_\/+\-]+[[:space:]]*\\?$/ { print $1 }
+	' {} + | LC_ALL=C sort -u > "${T}/compiler-inputs.list" || die
+	local input
+	while IFS= read -r input; do
+		case "${input}" in /*|../*) continue ;; esac
+		[[ -f ${input} ]] && printf '%s\n' "${input}"
+	done < "${T}/compiler-inputs.list" > "${T}/build-inputs.list"
+	[[ -s ${T}/build-inputs.list ]] || die "Missing target compiler input records"
+	tar -cJf "${T}/build-inputs.tar.xz" -T "${T}/build-inputs.list" || die
+	dodoc "${T}/build-inputs.tar.xz"
+	docompress -x "/usr/share/doc/${PF}/build-inputs.tar.xz"
 	# The boot image aggregates the source-built BL31 and separately licensed DDR input.
 	dodoc -r "${ESYSROOT}/usr/share/doc/rg-ds-plus-trusted-firmware-a-0_p20261112"
 	dodoc -r "${ESYSROOT}/usr/share/doc/rg-ds-plus-rkbin-ddr-1.26"

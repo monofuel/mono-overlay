@@ -27,6 +27,9 @@ src_install() {
 	insinto "/lib/modules/${KERNEL_RELEASE}/extra"
 	doins rocknix-singleadc-joypad.ko
 	dodoc CREDITS
+	newdoc "${FILESDIR}/COPYING" COPYING
+	# Keep the small complete module sources and their original copyright notices.
+	dodoc Makefile rocknix-singleadc-joypad.c rocknix-joypad.h
 }
 
 pkg_postinst() {

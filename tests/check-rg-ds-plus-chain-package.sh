@@ -28,6 +28,9 @@ cmp "$scratch/itb" "$loader/u-boot.itb"
 test "$(fdtget -t s "$loader/u-boot.itb" /images/atf-1 type)" = firmware
 test "$(fdtget -t s "$loader/u-boot.itb" /images/atf-1 arch)" = arm64
 for path in \
+    "rg-ds-plus-rocknix-u-boot-2026.01/build-inputs.tar.xz" \
+    "rg-ds-plus-rocknix-u-boot-2026.01/Intel.txt" \
+    "rg-ds-plus-rocknix-u-boot-2026.01/Unicode-DFS-2016.txt" \
     "rg-ds-plus-rkbin-ddr-1.26/LICENSE" \
     "rg-ds-plus-trusted-firmware-a-0_p20261112/build-inputs.tar.xz" \
     "rg-ds-plus-trusted-firmware-a-0_p20261112/compiler-rt-LICENSE.TXT" \
@@ -35,6 +38,10 @@ for path in \
     "rg-ds-plus-rocknix-u-boot-2026.01/rg-ds-plus-trusted-firmware-a-0_p20261112/build-inputs.tar.xz" \
     "rg-ds-plus-rocknix-u-boot-2026.01/rg-ds-plus-trusted-firmware-a-0_p20261112/compiler-rt-LICENSE.TXT"; do
     test -s "$root/usr/share/doc/$path" || test -s "$root/usr/share/doc/$path.gz" || test -s "$root/usr/share/doc/$path.bz2"
+done
+tar -tJf "$root/usr/share/doc/rg-ds-plus-rocknix-u-boot-2026.01/build-inputs.tar.xz" > "$scratch/source-notices"
+for path in lib/binman.c include/capitalization.h lib/tiny-printf.c; do
+    grep -Fxq "$path" "$scratch/source-notices"
 done
 test -s "$ddr"
 # No package installs a boot entry or writes device-specific raw sectors.

@@ -25,6 +25,8 @@ packages. BL31's compiled-input notices accompany the latter too. Packaging
 never writes card sectors, changes boot entries or reboots the device.
 
 The ROCKNIX reference is `3dc0f2978aed6dbedffa389c1bad42b8dbe8f19f`.
+[The licensing audit](rg-ds-plus-boot-chain-licensing.md) covers imported
+commits, component notices, corrections and corresponding-source delivery.
 [Import inventory](rg-ds-plus-7.3.5-upstream-files.tsv) records each copied
 file, checksum and source commit. `tools/import-rg-ds-plus-rocknix.sh` refreshes
 only those pinned inputs; it does not fetch boot binaries into Git.
