@@ -58,8 +58,10 @@ No prepared external-module build tree is installed.
 
 ## RG SP compiled kernel and boot stack
 
-`sys-kernel/rg-sp-rocknix-kernel` builds Linux 7.2 with ROCKNIX's pinned
-H700 patches and RG SP board support. Companion packages
+`sys-kernel/rg-sp-rocknix-kernel` builds Linux 7.3.5 with ROCKNIX's pinned
+H700 patches and RG SP board support; 7.2 remains available as the older
+headless-image baseline. `sys-kernel/rg-sp-rocknix-joypad` supplies its H700
+controller driver. Companion packages
 `sys-boot/rg-sp-trusted-firmware-a` and `sys-boot/rg-sp-rocknix-u-boot`
 build BL31 and both H700 memory variants from source. The first hardware
 target is Gentoo boot and wired SSH. See the

@@ -17,6 +17,10 @@ check-stock-package:
 check-rg-sp-package:
 	bash tests/check-rg-sp-package.sh "$(ROOT)"
 
+.PHONY: check-rg-sp-modern-package
+check-rg-sp-modern-package:
+	bash tests/check-rg-sp-modern-package.sh "$(ROOT)"
+
 check-melondsds-package:
 	bash tests/check-melondsds-package.sh "$(ROOT)" "$(LIBDIR)"
 

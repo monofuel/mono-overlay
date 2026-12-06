@@ -7,6 +7,44 @@ suspend and charger-connected shutdown are separate acceptance work.
 
 ## Source baseline
 
+### 7.3.5 update
+
+`sys-kernel/rg-sp-rocknix-kernel-7.3.5` uses Linux 7.3.5 and ROCKNIX commit
+`93fe0fa1095165053613c08f640e6a34122776ae`. The complete imported patch/config/DTS
+inventory is [rg-sp-7.3.5-upstream-files.tsv](rg-sp-7.3.5-upstream-files.tsv);
+`tools/import-rg-sp-rocknix.sh` reproduces the import. Patch order is mainline,
+7.3, default, legacy input-polldev, then H700. The legacy patch is from the
+original pinned baseline below, supporting the same GPL controller source.
+
+The new `sys-kernel/rg-sp-rocknix-joypad-0_p20261001` builds the H700 target of
+ROCKNIX's controller driver at `d02ed13aae08113f6f9e0e9d699cb29bb3450fa2`.
+It depends on the matching `7.3.5-mono-rgsp-rocknix-r0` kernel, preserves the
+complete small driver sources and GPL notice, and remains separate from the
+DS Plus driver package. Generated kernel headers/build tools are installed for
+that build. Cross-built SDK tools run on the build host; rebuilding them for
+native ARM64 module development is a separate qualification step.
+
+Built-in SD-root, GPT, AX88179 and framebuffer console support are retained.
+The userspace uevent helper is enabled for existing mdev installations; fresh
+images may continue using udev. Panel and Wi-Fi drivers are modular. The
+existing source U-Boot/TF-A packages are unchanged and already enable the
+charger-only startup policy for both DRAM variants.
+
+No radio firmware or panel data is embedded or added to this repository.
+The live integration needs `rtw88/rtw8821c_fw.bin` and
+`panels/anbernic,rg34xx-sp-v2-panel.panel` under `/lib/firmware`, with their
+separate provenance/notices retained. A kernel source license alone does not
+establish those files' redistribution rights. Device-local copies used during
+qualification stay outside Git and public binary bundles.
+
+The original 7.2 image target below remains the separate headless baseline.
+An existing working Gentoo card can instead retain its compact eight-entry
+GPT/root partition 5 and use its empty ext4 partition 1 for the new boot files;
+see [the live integration procedure](../../monobake/docs/rg-sp-rocknix-activation.md).
+Installing these packages stages artifacts; it does not activate a bootloader.
+
+### Original 7.2 baseline
+
 The baseline is ROCKNIX release `20261001`, commit
 `c445081a59518f37d9776e5412dd7b14910696f7`:
 
