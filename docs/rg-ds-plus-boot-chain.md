@@ -92,3 +92,26 @@ checks, boot-image layout and component notices, and synthetic activation and
 rollback tests. The pinned patch inventory intentionally duplicates some older
 imports and exceeds pkgcheck's FILESDIR size recommendation; those inventory
 warnings are retained rather than changing upstream bytes.
+
+## Lid-wake revision (December 6)
+
+`rg-ds-plus-rocknix-kernel-7.3.5-r1` adds the upstream
+[Hall-sensor debounce correction](https://github.com/ROCKNIX/distribution/pull/3727)
+from `23842a6ffa5d9221a729b380d6a27d47c2b23ad6`, adapted to our retained
+standalone Plus DTS. `debounce-interval = <0>` avoids relying on a GPIO debounce
+clock that stops during deep suspend with source-built TF-A. The GPIO remains
+an `SW_LID` wake source on opening. No display timing, firmware or bootloader
+change is included. The companion joypad revision is `0_p20261001-r4`.
+
+Both packages use separate revision slots so the accepted r0 kernel/module
+can remain installed during qualification. Original imported inputs and their
+hash inventory remain unchanged; the adaptation is a separate r1 patch.
+Original author/commit and the DTS's GPL-2.0+ OR MIT license are retained; this
+kernel uses the GPLv2 alternative. No third-party work is relicensed MIT.
+
+Monobake can prepare an explicitly selected r1 bundle and `stage` its verified
+versioned kernel/DTB/extlinux files using the existing source bootloader.
+Kernel-only staging validates the existing OS card/root/runtime and does not
+write any raw loader sector. Keep `extlinux-before.conf` for rollback. Kernel
+PM callback serialization and lid policy are userspace concerns, documented
+in [mono-retro](https://github.com/monofuel/mono-retro/blob/master/docs/lid-suspend.md).

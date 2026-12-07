@@ -117,3 +117,14 @@ is still outstanding; no handheld/card was changed for this licensing review.
 [intel]: https://spdx.org/licenses/Intel.html
 [unicode]: https://spdx.org/licenses/Unicode-DFS-2016.html
 [ecos]: https://spdx.org/licenses/eCos-2.0.html
+
+## December 6 lid-wake follow-up
+
+The r1 local DTS patch credits Noxwell's upstream
+`23842a6ffa5d9221a729b380d6a27d47c2b23ad6` ([PR #3727](https://github.com/ROCKNIX/distribution/pull/3727)).
+It adapts the single Hall-sensor debounce property from ROCKNIX's shared `.dtsi`
+to the retained Plus `.dts`. That target already declares GPL-2.0+ OR MIT;
+its original declaration is preserved and the kernel uses the GPLv2 option.
+The local patch describes the adaptation, retains the upstream author/commit
+and adds no fabricated sign-off. r1 recipes remain our MIT packaging; kernel
+and joypad license declarations and installed notices are unchanged.

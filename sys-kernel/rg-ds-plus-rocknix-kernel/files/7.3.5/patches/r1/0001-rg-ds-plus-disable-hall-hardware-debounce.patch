@@ -1,0 +1,29 @@
+From 23842a6ffa5d9221a729b380d6a27d47c2b23ad6 Mon Sep 17 00:00:00 2001
+From: Noxwell <beebono@yahoo.com>
+Date: Sat, 5 Dec 2026 21:08:31 -0600
+Subject: [PATCH] arm64: dts: rockchip: disable RG DS Plus hall hardware debounce
+
+The GPIO debounce clock is unavailable in deep suspend with mainline TF-A.
+A Hall switch does not need mechanical contact debounce. Disable hardware
+filtering so opening the lid remains a usable wake event.
+
+Upstream: https://github.com/ROCKNIX/distribution/pull/3727
+Adapted for mono-overlay's retained standalone RG DS Plus DTS instead of
+ROCKNIX's shared rk3568-anbernic-rg-ds.dtsi. The source DTS is licensed
+GPL-2.0+ OR MIT. Software close-delay policy stays in userspace.
+
+---
+ arch/arm64/boot/dts/rockchip/rk3568-anbernic-rg-ds-plus.dts | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/arch/arm64/boot/dts/rockchip/rk3568-anbernic-rg-ds-plus.dts b/arch/arm64/boot/dts/rockchip/rk3568-anbernic-rg-ds-plus.dts
+--- a/arch/arm64/boot/dts/rockchip/rk3568-anbernic-rg-ds-plus.dts
++++ b/arch/arm64/boot/dts/rockchip/rk3568-anbernic-rg-ds-plus.dts
+@@ -230,6 +230,7 @@
+ 			label = "LID";
+ 			linux,code = <SW_LID>;
+ 			linux,input-type = <EV_SW>;
++			debounce-interval = <0>;
+ 			wakeup-event-action = <EV_ACT_DEASSERTED>;
+ 			wakeup-source;
+ 		};

@@ -38,13 +38,20 @@ else
     test "$(cat "$build/include/config/kernel.release")" = "$release"
 fi
 test ! -e "$modules/source" && test ! -L "$modules/source"
-if [[ $release == 7.3.5-mono-rgdsplus-rocknix-r0 ]]; then
+if [[ $release == 7.3.5-mono-rgdsplus-rocknix-r0 || $release == 7.3.5-mono-rgdsplus-rocknix-r1 ]]; then
+    kernel_package=rg-ds-plus-rocknix-kernel-7.3.5
+    joypad_package=rocknix-joypad-0_p20261001-r3
+    if [[ $release == 7.3.5-mono-rgdsplus-rocknix-r1 ]]; then
+        kernel_package+=-r1
+        joypad_package=rocknix-joypad-0_p20261001-r4
+        test "$(fdtget -t u "$artifacts/rk3568-anbernic-rg-ds-plus.dtb" /gpio-keys-hall/lid-switch debounce-interval)" = 0
+    fi
     for path in COPYING LICENSES/preferred/GPL-2.0 LICENSES/exceptions/Linux-syscall-note; do
-        notice="$root/usr/share/doc/rg-ds-plus-rocknix-kernel-7.3.5/$path"
+        notice="$root/usr/share/doc/$kernel_package/$path"
         test -s "$notice" || test -s "$notice.gz" || test -s "$notice.bz2"
     done
     if [[ -f $modules/extra/rocknix-singleadc-joypad.ko ]]; then
-        notice="$root/usr/share/doc/rocknix-joypad-0_p20261001-r3/COPYING"
+        notice="$root/usr/share/doc/$joypad_package/COPYING"
         test -s "$notice" || test -s "$notice.gz" || test -s "$notice.bz2"
     fi
 fi
