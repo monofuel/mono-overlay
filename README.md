@@ -91,6 +91,32 @@ alongside upstream.
 Revision `1.4.0-r3` also skips color compositing for pixel groups proven unchanged.
 See [monoMelon](docs/monomelon.md).
 
+## Linux kernel user patches
+
+`patches/linux/nfs-netfs-clip-read.patch` fixes an NFS/netfs/FS-Cache
+large-folio overlap bug where `nfs_netfs_issue_read()` submits whole-folio
+reads over bytes assigned to a concurrent FS-Cache read (causing silent
+corruption, and with dm-crypt-backed cache files, leaking plaintext blocks
+to the underlying device) and lets `netfs` mark the folio uptodate after all
+subrequests complete.
+
+Tested on Linux 6.18.57 (`sys-kernel/vanilla-kernel`). Applies cleanly to
+Linux `<= 7.3` (kernels `>= 7.4` added a `bool pinned` argument to
+`nfs_page_create_from_folio()`, requiring `false` as the third argument in
+`nfs_read_add_folio_range()`). Licensed under GPL-2.0 to match Linux `fs/nfs/`.
+
+To apply automatically on Gentoo dist-kernel builds via Portage's
+`eapply_user`, symlink it into `/etc/portage/patches/`:
+
+```sh
+mkdir -p /etc/portage/patches/sys-kernel/vanilla-kernel \
+         /etc/portage/patches/sys-kernel/gentoo-kernel
+ln -sfn /var/db/repos/mono-overlay/patches/linux/nfs-netfs-clip-read.patch \
+        /etc/portage/patches/sys-kernel/vanilla-kernel/nfs-netfs-clip-read.patch
+ln -sfn /var/db/repos/mono-overlay/patches/linux/nfs-netfs-clip-read.patch \
+        /etc/portage/patches/sys-kernel/gentoo-kernel/nfs-netfs-clip-read.patch
+```
+
 ## Sources and licensing
 
 See [the source and licensing inventory](docs/rg-ds-plus-rocknix-kernel.md) for

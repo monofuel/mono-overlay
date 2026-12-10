@@ -7,3 +7,4 @@ sys-kernel/rg-sp-rocknix-kernel/files/7.3.5/** -whitespace
 sys-boot/rg-sp-rocknix-u-boot/files/2026.01/** -whitespace
 games-emulation/libretro-melondsds/files/** -whitespace
 games-emulation/libretro-monomelon/files/*.patch -whitespace
+patches/**/*.patch -whitespace

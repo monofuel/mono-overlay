@@ -1,0 +1,252 @@
+nfs: stop netfs reads at the subrequest boundary
+
+nfs_netfs_issue_read() passes every folio that intersects a netfs
+download to nfs_read_add_folio(). That function starts at offset 0
+in the folio and uses min(ALIGN(len, rsize), folio size) as the
+length.
+
+Netfs can assign one part of a large folio to an FS-Cache read and
+another part to this download. The NFS READ reply is stored across
+the whole folio, including the bytes assigned to the cache. The
+reader sees the wrong file contents, and the cache stores them.
+
+nfs_netfs_put() reports a transferred length no larger than the
+subrequest. That avoids the netfs "Subreq overread" warning. The
+RPC has already written the extra bytes. The write stays inside
+the folio.
+
+The local cache files are what get read. When they are on
+dm-crypt, the extra write replaces ciphertext in that read before
+decrypt. Decrypting file plaintext P produces garbage. Writing
+that garbage back with the same key and sector tweak stores P in
+the blocks of those cache files on the device under dm-crypt,
+because E(D(P)) = P. Reads of those blocks matched the source
+file in 88 complete 4 KiB blocks and five partial blocks. The
+copy on the NFS server was intact. Those blocks can be read
+without the dm-crypt key.
+
+Bound reads and EOF zeroing to the netfs subrequest, and let netfs
+mark the folio uptodate after all parts complete.
+
+Tested on v6.18.57, NFSv4.2. With fsc and memory pressure, one
+large folio was read partly from the cache and partly from the
+server. Before this patch, the reproducer intermittently returned
+incorrect bytes. Eight patched attempts returned correct bytes,
+and the cache blocks on the device under dm-crypt were not
+plaintext. The same test without fsc stayed correct. Also
+reproduced on a second machine. Not built with
+CONFIG_NFS_FSCACHE=n.
+
+Checked mainline 2a08195e4db5. nfs_netfs_issue_read() and
+nfs_read_add_folio() match v6.18.57, so the whole-folio read is
+still there. nfs_read_completion() also still marks the folio
+uptodate for every successful read, including one issued by netfs.
+
+Assisted-by: LLM
+Signed-off-by: Andrew Brower <monofuel@japura.net>
+---
+ fs/nfs/fscache.c    | 47 +++++++++++++++++++++++++++++++++++++++++++++--
+ fs/nfs/fscache.h    | 10 ++++++++++
+ fs/nfs/internal.h   |  4 ++++
+ fs/nfs/read.c       | 67 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++--------
+ 4 files changed, 118 insertions(+), 10 deletions(-)
+
+diff --git a/fs/nfs/fscache.c b/fs/nfs/fscache.c
+--- a/fs/nfs/fscache.c
++++ b/fs/nfs/fscache.c
+@@ -296,6 +296,42 @@ static struct nfs_netfs_io_data *nfs_net
+ 	return netfs;
+ }
+ 
++/*
++ * Read the part of this folio that belongs to the subrequest.
++ * The rest of a large folio may be the target of a cache read.
++ * Do not submit those bytes, and do not zero them. Zero only the
++ * past-EOF slice this subrequest itself covers.
++ */
++static int nfs_netfs_issue_folio(struct nfs_pageio_descriptor *pgio,
++				 struct nfs_open_context *ctx,
++				 struct folio *folio,
++				 loff_t req_start, loff_t req_end)
++{
++	loff_t folio_start = folio_pos(folio);
++	loff_t folio_end = folio_start + folio_size(folio);
++	size_t eof_len = nfs_folio_length(folio);
++	loff_t isize = folio_start + eof_len;
++	loff_t start = max(folio_start, req_start);
++	loff_t end = min(folio_end, req_end);
++	size_t offset, count;
++
++	if (eof_len < folio_size(folio)) {
++		loff_t z0 = max(isize, req_start);
++		loff_t z1 = min(folio_end, req_end);
++
++		if (z0 < z1)
++			folio_zero_segment(folio, z0 - folio_start,
++					   z1 - folio_start);
++	}
++	if (start >= end || start >= isize)
++		return 0;
++	if (end > isize)
++		end = isize;
++	offset = start - folio_start;
++	count = end - start;
++	return nfs_read_add_folio_range(pgio, ctx, folio, offset, count);
++}
++
+ static void nfs_netfs_issue_read(struct netfs_io_subrequest *sreq)
+ {
+ 	struct nfs_netfs_io_data	*netfs;
+@@ -303,8 +339,11 @@ static void nfs_netfs_issue_read(struct
+ 	struct inode *inode = sreq->rreq->inode;
+ 	struct nfs_open_context *ctx = sreq->rreq->netfs_priv;
+ 	struct page *page;
++	struct folio *folio, *seen = NULL;
+ 	unsigned long idx;
+ 	pgoff_t start, last;
++	loff_t req_start = sreq->start + sreq->transferred;
++	loff_t req_end = sreq->start + sreq->len;
+ 	int err;
+ 
+ 	start = (sreq->start + sreq->transferred) >> PAGE_SHIFT;
+@@ -322,8 +361,12 @@ static void nfs_netfs_issue_read(struct
+ 	pgio.pg_netfs = netfs; /* used in completion */
+ 
+ 	xa_for_each_range(&sreq->rreq->mapping->i_pages, idx, page, start, last) {
+-		/* nfs_read_add_folio() may schedule() due to pNFS layout and other RPCs  */
+-		err = nfs_read_add_folio(&pgio, ctx, page_folio(page));
++		folio = page_folio(page);
++		if (folio == seen)
++			continue;
++		seen = folio;
++		/* May schedule() due to a pNFS layout or other RPCs. */
++		err = nfs_netfs_issue_folio(&pgio, ctx, folio, req_start, req_end);
+ 		if (err < 0) {
+ 			netfs->error = err;
+ 			goto out;
+diff --git a/fs/nfs/fscache.h b/fs/nfs/fscache.h
+--- a/fs/nfs/fscache.h
++++ b/fs/nfs/fscache.h
+@@ -159,6 +159,11 @@ static inline void nfs_netfs_reset_pagei
+ {
+ 	desc->pg_netfs = NULL;
+ }
++
++static inline bool nfs_netfs_issued_read(struct nfs_pgio_header *hdr)
++{
++	return hdr->netfs;
++}
+ #else /* CONFIG_NFS_FSCACHE */
+ static inline void nfs_netfs_inode_init(struct nfs_inode *nfsi) {}
+ static inline void nfs_netfs_initiate_read(struct nfs_pgio_header *hdr) {}
+@@ -198,5 +203,10 @@ static inline void nfs_netfs_set_pgio_he
+ static inline void nfs_netfs_set_pageio_descriptor(struct nfs_pageio_descriptor *desc,
+ 						   struct nfs_pgio_header *hdr) {}
+ static inline void nfs_netfs_reset_pageio_descriptor(struct nfs_pageio_descriptor *desc) {}
++
++static inline bool nfs_netfs_issued_read(struct nfs_pgio_header *hdr)
++{
++	return false;
++}
+ #endif /* CONFIG_NFS_FSCACHE */
+ #endif /* _NFS_FSCACHE_H */
+diff --git a/fs/nfs/internal.h b/fs/nfs/internal.h
+--- a/fs/nfs/internal.h
++++ b/fs/nfs/internal.h
+@@ -578,6 +578,10 @@ extern bool nfs_read_alloc_scratch(struc
+ extern int nfs_read_add_folio(struct nfs_pageio_descriptor *pgio,
+ 			       struct nfs_open_context *ctx,
+ 			       struct folio *folio);
++extern int nfs_read_add_folio_range(struct nfs_pageio_descriptor *pgio,
++				    struct nfs_open_context *ctx,
++				    struct folio *folio, size_t offset,
++				    size_t count);
+ extern void nfs_pageio_complete_read(struct nfs_pageio_descriptor *pgio);
+ extern void nfs_pageio_reset_read_mds(struct nfs_pageio_descriptor *pgio);
+ 
+diff --git a/fs/nfs/read.c b/fs/nfs/read.c
+--- a/fs/nfs/read.c
++++ b/fs/nfs/read.c
+@@ -190,16 +190,30 @@ static void nfs_read_completion(struct n
+ 		}
+ 		error = 0;
+ 		bytes += req->wb_bytes;
+-		if (test_bit(NFS_IOHDR_ERROR, &hdr->flags)) {
+-			if (bytes <= hdr->good_bytes)
++		/*
++		 * Netfs publishes the folio. Another part of it may still be
++		 * a cache read. filemap copies an uptodate folio without
++		 * waiting for the folio lock, so leave the flag to netfs,
++		 * which sets it when the whole folio has been collected.
++		 */
++		if (!nfs_netfs_issued_read(hdr)) {
++			if (test_bit(NFS_IOHDR_ERROR, &hdr->flags)) {
++				if (bytes <= hdr->good_bytes) {
++					nfs_page_group_set_uptodate(req);
++				} else {
++					nfs_page_group_mark_read_failed(req);
++					error = hdr->error;
++					xchg(&nfs_req_openctx(req)->error, error);
++				}
++			} else {
+ 				nfs_page_group_set_uptodate(req);
+-			else {
+-				nfs_page_group_mark_read_failed(req);
+-				error = hdr->error;
+-				xchg(&nfs_req_openctx(req)->error, error);
+ 			}
+-		} else
+-			nfs_page_group_set_uptodate(req);
++		} else if (test_bit(NFS_IOHDR_ERROR, &hdr->flags) &&
++			   bytes > hdr->good_bytes) {
++			nfs_page_group_mark_read_failed(req);
++			error = hdr->error;
++			xchg(&nfs_req_openctx(req)->error, error);
++		}
+ 		nfs_list_remove_request(req);
+ 		nfs_readpage_release(req, error);
+ 	}
+@@ -306,6 +320,43 @@ static void nfs_readpage_result(struct r
+ 		nfs_readpage_retry(task, hdr);
+ }
+ 
++/*
++ * Read [offset, offset + count) within the folio.
++ * Do not round the length up. A netfs subrequest may own only part
++ * of a large folio. The caller zeros any past-EOF bytes it covers.
++ */
++int nfs_read_add_folio_range(struct nfs_pageio_descriptor *pgio,
++			     struct nfs_open_context *ctx,
++			     struct folio *folio, size_t offset, size_t count)
++{
++	struct nfs_page *new;
++	size_t eof_len = nfs_folio_length(folio);
++	size_t fsize = folio_size(folio);
++	int error;
++
++	if (count == 0 || offset >= fsize || offset >= eof_len)
++		return 0;
++	if (count > fsize - offset)
++		count = fsize - offset;
++	if (count > eof_len - offset)
++		count = eof_len - offset;
++
++	new = nfs_page_create_from_folio(ctx, folio, offset, count);
++	if (IS_ERR(new)) {
++		error = PTR_ERR(new);
++		if (nfs_netfs_folio_unlock(folio))
++			folio_unlock(folio);
++		return error;
++	}
++	if (!nfs_pageio_add_request(pgio, new)) {
++		nfs_list_remove_request(new);
++		error = pgio->pg_error;
++		nfs_readpage_release(new, error);
++		return error;
++	}
++	return 0;
++}
++
+ int nfs_read_add_folio(struct nfs_pageio_descriptor *pgio,
+ 		       struct nfs_open_context *ctx,
+ 		       struct folio *folio)
